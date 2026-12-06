@@ -1,0 +1,60 @@
+@media screen {
+  /* The standalone SVG used for export falls back to its light palette. */
+  .dark .mood-chart-graphic {
+    --plot-background: var(--card);
+    --plot-foreground: var(--card-foreground);
+    --plot-muted: var(--muted-foreground);
+    --plot-border: var(--border);
+  }
+}
+
+@media print {
+  html:has(.mood-chart-dialog[open]),
+  body:has(> .mood-chart-dialog[open]) {
+    background: #fff;
+  }
+
+  body:has(> .mood-chart-dialog[open]) > :not(.mood-chart-dialog) {
+    display: none !important;
+  }
+
+  .mood-chart-dialog[open] {
+    position: static;
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+    color-scheme: light;
+    background: #fff;
+  }
+
+  .mood-chart-dialog::backdrop {
+    display: none;
+  }
+
+  .mood-chart-body {
+    padding: 0;
+  }
+
+  .mood-chart-scroll {
+    overflow: visible;
+    border: 0;
+  }
+
+  .mood-chart-plot {
+    min-width: 0;
+    break-inside: avoid;
+  }
+
+  .mood-chart-graphic {
+    --mood-awful: #c83762;
+    --mood-bad: #c66519;
+    --mood-meh: #a77b08;
+    --mood-good: #648d23;
+    --mood-rad: #168359;
+    print-color-adjust: exact;
+  }
+}

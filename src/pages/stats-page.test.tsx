@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -90,6 +96,35 @@ describe('StatsPage ranges', () => {
     );
   });
 
+  it('updates the daily average for each range and when browsing older periods', async () => {
+    listForUser.mockResolvedValue([
+      entry('2026-07-15', 2),
+      entry('2026-08-20', 1),
+      entry('2026-09-10', 4),
+      entry('2026-10-04', 5),
+    ]);
+    const user = userEvent.setup();
+    render(<StatsPage />);
+
+    const range = await screen.findByRole('combobox', {
+      name: 'Daily mood range',
+    });
+    const average = within(
+      screen.getByText('Average daily mood').closest('article')!,
+    );
+    expect(average.getByText('4.50')).toBeVisible();
+
+    await user.selectOptions(range, '60');
+    expect(average.getByText('3.33')).toBeVisible();
+
+    await user.selectOptions(range, '90');
+    expect(average.getByText('3.00')).toBeVisible();
+
+    await user.selectOptions(range, '30');
+    await user.click(screen.getByRole('button', { name: /Older/ }));
+    expect(average.getByText('1.00')).toBeVisible();
+  });
+
   it('renders the smooth view as a line without point markers', async () => {
     const user = userEvent.setup();
     const { container } = render(<StatsPage />);
@@ -99,5 +134,70 @@ describe('StatsPage ranges', () => {
 
     expect(screen.getByLabelText('Daily mood smooth line chart')).toBeVisible();
     expect(container.querySelectorAll('circle')).toHaveLength(0);
+  });
+
+  it('opens the selected date window and keeps dates available in smooth line view', async () => {
+    const user = userEvent.setup();
+    // jsdom does not implement modal dialog methods.
+    const showModal = Object.getOwnPropertyDescriptor(
+      HTMLDialogElement.prototype,
+      'showModal',
+    );
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+      },
+    });
+    try {
+      render(<StatsPage />);
+      const range = await screen.findByRole('combobox', {
+        name: 'Daily mood range',
+      });
+      await user.selectOptions(range, '90');
+      await user.click(
+        screen.getByRole('button', { name: 'Expand mood graph' }),
+      );
+
+      const dialog = within(
+        screen.getByRole('dialog', { name: 'Explore daily mood' }),
+      );
+      const days = within(
+        dialog.getByRole('group', { name: 'Explore individual days' }),
+      );
+      expect(days.getAllByRole('button')).toHaveLength(90);
+      expect(dialog.getByRole('img')).toHaveTextContent('7/7');
+      expect(dialog.getByRole('img')).not.toHaveTextContent('8/20');
+
+      await user.click(dialog.getByRole('button', { name: 'Smooth line' }));
+      const chart = dialog.getByRole('img', { name: /smooth line graph/ });
+      expect(chart.querySelectorAll('path')).toHaveLength(3);
+      expect(chart.querySelector('circle')).toBeNull();
+      await user.hover(days.getByRole('button', { name: /August 20, 2026/ }));
+      expect(dialog.getByRole('status')).toHaveTextContent(
+        'Average mood 1.00 / 5',
+      );
+
+      await user.click(days.getByRole('button', { name: /August 20, 2026/ }));
+      await user.keyboard('{ArrowRight}');
+      expect(dialog.getByRole('status')).toHaveTextContent('August 21, 2026');
+      expect(dialog.getByRole('status')).toHaveTextContent('No entries');
+
+      fireEvent(screen.getByRole('dialog'), new Event('close'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(
+        screen.getByLabelText('Daily mood smooth line chart'),
+      ).toBeVisible();
+    } finally {
+      if (showModal) {
+        Object.defineProperty(
+          HTMLDialogElement.prototype,
+          'showModal',
+          showModal,
+        );
+      } else {
+        Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+      }
+    }
   });
 });
