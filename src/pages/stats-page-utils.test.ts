@@ -43,22 +43,26 @@ describe('stats date windows', () => {
     expect(days.at(-1)?.date).toBe('2026-09-04');
   });
 
-  it('summarizes distribution only from displayed days', () => {
-    const summary = summarizeChartDays([
-      {
-        date: '2026-10-03',
-        average: 2,
-        entryCount: 2,
-        distribution: [1, 1, 0, 0, 0],
-      },
-      {
-        date: '2026-10-04',
-        average: 5,
-        entryCount: 1,
-        distribution: [0, 0, 0, 0, 1],
-      },
-    ]);
+  it('weights logged days equally and excludes gaps from the daily average', () => {
+    const days = buildChartDays(
+      [
+        day('2026-10-02', 1.5, [1, 1, 0, 0, 0]),
+        day('2026-10-04', 5, [0, 0, 0, 0, 1]),
+      ],
+      0,
+      30,
+    );
 
-    expect(summary).toEqual({ distribution: [1, 1, 0, 0, 1], entries: 3 });
+    expect(summarizeChartDays(days)).toEqual({
+      distribution: [1, 1, 0, 0, 1],
+      entries: 3,
+      averageDailyMood: 3.25,
+    });
+  });
+
+  it('returns no daily average when the displayed window has no entries', () => {
+    const days = buildChartDays([day('2026-10-04', 4, [0, 0, 0, 1, 0])], 1, 30);
+
+    expect(summarizeChartDays(days).averageDailyMood).toBeNull();
   });
 });

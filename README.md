@@ -120,6 +120,14 @@ present together or omitted together. `VITE_FIREBASE_VAPID_KEY` is additionally
 required for push notifications. `VITE_USE_FIREBASE_EMULATORS=true` redirects
 Auth, Firestore, Functions, and Storage to localhost.
 
+## Print and export mood graphs
+
+In **Stats**, click the daily mood graph to explore the selected date range.
+Switch between bars and a smooth line, then choose **Print** for a chart-only
+print layout or **Export PNG** to save a 2400 × 940 image of the full chart.
+The image includes the date range, axis labels, and daily averages.
+Mood notes and other entry details are excluded from the image.
+
 ## Firebase data layout
 
 ```text
