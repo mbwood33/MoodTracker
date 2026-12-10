@@ -6,13 +6,14 @@ import {
   Maximize2,
   TrendingUp,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import { calculateMoodStatistics, type MoodStatistics } from '@/domain';
+import { calculateMoodStatistics, type MoodEntry } from '@/domain';
 import { DexieLocalEntryRepository } from '@/data/local';
 import { useAuth } from '@/features/auth';
 
 import { MoodChartDialog } from './mood-chart-dialog';
+import { MoodPeriodInsights } from './mood-period-insights';
 import {
   buildChartDays,
   buildSmoothPaths,
@@ -22,6 +23,7 @@ import {
   type ChartView,
   type StatsRangeDays,
 } from './stats-page-utils';
+import { YearlyMoodReport } from './yearly-mood-report';
 
 const moodLabels = ['Awful', 'Bad', 'Meh', 'Good', 'Rad'];
 const moodColors = [
@@ -35,8 +37,13 @@ type ChartWindowDirection = 'older' | 'newer';
 
 export function StatsPage() {
   const { status, user } = useAuth();
-  const [stats, setStats] = useState<MoodStatistics | null>(null);
-  const [loading, setLoading] = useState(Boolean(user));
+  const userId = user?.uid;
+  const [snapshot, setSnapshot] = useState<{
+    userId: string;
+    refreshCount: number;
+    entries: MoodEntry[] | null;
+  } | null>(null);
+  const [refreshCount, setRefreshCount] = useState(0);
   const [chartView, setChartView] = useState<ChartView>('bar');
   const [chartExpanded, setChartExpanded] = useState(false);
   const [rangeDays, setRangeDays] = useState<StatsRangeDays>(30);
@@ -44,23 +51,30 @@ export function StatsPage() {
   const [chartWindowDirection, setChartWindowDirection] =
     useState<ChartWindowDirection>('older');
 
-  const load = useCallback(async () => {
-    if (!user) {
-      setStats(null);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    const entries = await new DexieLocalEntryRepository().listForUser(user.uid);
-    setStats(calculateMoodStatistics(entries));
-    setLoading(false);
-  }, [user]);
-
   useEffect(() => {
-    const initialLoad = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(initialLoad);
-  }, [load]);
+    if (!userId) return;
+    let active = true;
+    void new DexieLocalEntryRepository()
+      .listForUser(userId)
+      .then((entries) => {
+        if (active) setSnapshot({ userId, refreshCount, entries });
+      })
+      .catch(() => {
+        if (active) setSnapshot({ userId, refreshCount, entries: null });
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId, refreshCount]);
 
+  const entries =
+    snapshot?.userId === userId && snapshot?.refreshCount === refreshCount
+      ? snapshot.entries
+      : undefined;
+  const stats = useMemo(
+    () => (entries ? calculateMoodStatistics(entries) : null),
+    [entries],
+  );
   const chartDays = useMemo(
     () =>
       stats ? buildChartDays(stats.dailyMoods, windowOffset, rangeDays) : [],
@@ -71,8 +85,23 @@ export function StatsPage() {
     [chartDays],
   );
 
-  if (status === 'loading' || loading) return <LoadingState />;
-  if (!user) return <SignedOutState />;
+  if (status === 'loading') return <LoadingState />;
+  if (!userId) return <SignedOutState />;
+  if (entries === undefined) return <LoadingState />;
+  if (entries === null) {
+    return (
+      <div className="py-8" role="alert">
+        <p>Couldn’t load your statistics from this device.</p>
+        <button
+          className="text-primary mt-2 underline"
+          onClick={() => setRefreshCount((count) => count + 1)}
+          type="button"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
   if (!stats || stats.entries === 0) return <EmptyState />;
 
   const oldestDate = stats.dailyMoods[0]?.date;
@@ -111,16 +140,27 @@ export function StatsPage() {
             {stats.loggedDays === 1 ? 'day' : 'days'}.
           </p>
         </div>
-        <button
-          className="text-primary text-sm font-medium underline-offset-4 hover:underline"
-          onClick={() => void load()}
-          type="button"
-        >
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-4">
+          <a
+            className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+            href="#yearly-report"
+          >
+            Yearly report
+          </a>
+          <button
+            className="text-primary text-sm font-medium underline-offset-4 hover:underline"
+            onClick={() => setRefreshCount((count) => count + 1)}
+            type="button"
+          >
+            Refresh
+          </button>
+        </div>
       </div>
 
-      <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section
+        aria-label="Mood summary"
+        className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <StatCard
           icon={TrendingUp}
           label="Average daily mood"
@@ -141,7 +181,7 @@ export function StatsPage() {
           label="Longest chain"
           value={`${stats.longestChain} days`}
         />
-      </div>
+      </section>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <article className="border-border bg-card min-w-0 overflow-hidden rounded-3xl border p-5 shadow-sm sm:p-6">
@@ -270,6 +310,8 @@ export function StatsPage() {
         </article>
       </div>
 
+      <MoodPeriodInsights days={chartDays} rangeLabel={rangeLabel} />
+
       <article className="border-border bg-card mt-6 rounded-3xl border p-5 shadow-sm sm:p-6">
         <h2 className="text-lg font-semibold">Logging activity</h2>
         <p className="text-muted-foreground mt-1 text-sm">
@@ -297,6 +339,9 @@ export function StatsPage() {
           </div>
         </div>
       </article>
+      <div id="yearly-report" className="mt-8 scroll-mt-24">
+        <YearlyMoodReport entries={entries} />
+      </div>
       {chartExpanded && (
         <MoodChartDialog
           days={chartDays}

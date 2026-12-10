@@ -109,8 +109,11 @@ describe('StatsPage ranges', () => {
     const range = await screen.findByRole('combobox', {
       name: 'Daily mood range',
     });
+    const summary = within(
+      screen.getByRole('region', { name: 'Mood summary' }),
+    );
     const average = within(
-      screen.getByText('Average daily mood').closest('article')!,
+      summary.getByText('Average daily mood').closest('article')!,
     );
     expect(average.getByText('4.50')).toBeVisible();
 
@@ -134,6 +137,44 @@ describe('StatsPage ranges', () => {
 
     expect(screen.getByLabelText('Daily mood smooth line chart')).toBeVisible();
     expect(container.querySelectorAll('circle')).toHaveLength(0);
+  });
+
+  it('updates the best weekday and stability with the selected window', async () => {
+    listForUser.mockResolvedValue([
+      ...['01', '02', '03', '04', '05', '06'].map((day) =>
+        entry(`2026-08-${day}`, 5),
+      ),
+      entry('2026-10-03', 2),
+      entry('2026-10-04', 4),
+    ]);
+    const user = userEvent.setup();
+    render(<StatsPage />);
+
+    const range = await screen.findByRole('combobox', {
+      name: 'Daily mood range',
+    });
+    const weekdays = within(
+      screen.getByRole('region', { name: 'Average mood by weekday' }),
+    );
+    const stability = within(
+      screen.getByRole('region', { name: 'Mood stability' }),
+    );
+    expect(weekdays.getByText('Sunday').closest('li')).toHaveTextContent(
+      'Best average',
+    );
+    expect(weekdays.getByText('Tuesday').closest('li')).toHaveTextContent(
+      'No entries',
+    );
+    expect(stability.getByText(/at least 5 pairs/)).toBeVisible();
+
+    await user.selectOptions(range, '90');
+    expect(weekdays.getByText('Tuesday').closest('li')).toHaveTextContent(
+      'Best average',
+    );
+    expect(weekdays.getByText('Sunday').closest('li')).not.toHaveTextContent(
+      'Best average',
+    );
+    expect(stability.getByText('92 / 100')).toBeVisible();
   });
 
   it('opens the selected date window and keeps dates available in smooth line view', async () => {
