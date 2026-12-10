@@ -11,6 +11,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(rootDirectory, 'src'),
+      // vite-plugin-pwa provides this virtual module during production builds.
+      // Tests replace this small shim with a mock to exercise update behavior.
+      'virtual:pwa-register': path.resolve(
+        rootDirectory,
+        'src/test/pwa-register.ts',
+      ),
     },
   },
   test: {

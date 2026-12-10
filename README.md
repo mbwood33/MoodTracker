@@ -128,6 +128,26 @@ print layout or **Export PNG** to save a 2400 × 940 image of the full chart.
 The image includes the date range, axis labels, and daily averages.
 Mood notes and other entry details are excluded from the image.
 
+The weekday averages and stability score follow the selected 30-, 60-, or
+90-day window. Each logged day carries equal weight. Stability compares
+consecutive logged dates and needs five comparisons before showing a score.
+
+Choose **Yearly report** to review a calendar year with entries. Yearly
+averages give each logged date equal weight. The positive-day streak counts
+consecutive dates with a daily average of at least 4. The report counts both
+unique activity tags and their uses across entries. Note words are counted
+from plain text, excluding links and separate activity tags.
+
+Use **Print** or **Download report** for a copy of the selected year. The
+download is a standalone HTML file that opens in a browser without signing in.
+
+## Installed app updates
+
+Mood Tracker checks for updates at launch, on return to the app, on reconnect,
+and periodically while open. When an update has downloaded, save any entry
+you're editing and choose **Reload now**. Closing all open copies also allows
+the downloaded version to take over on the next launch.
+
 ## Firebase data layout
 
 ```text
